@@ -1,0 +1,23 @@
+{
+  "name": "ironfront-1v1",
+  "version": "1.0.0",
+  "private": true,
+  "description": "IRONFRONT 1v1 — Tactical Call of Duty-style 3D first-person 1v1 shooter for the browser",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "server": "node server/lan-server.mjs",
+    "lan": "vite build && node server/lan-server.mjs",
+    "test:ballistics": "node tests/ballistics-and-ai.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.51.1",
+    "vite": "^6.2.0"
+  }
+}

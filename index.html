@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>IRONFRONT 1v1 — Tactical First-Person Duel</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/styles/hud.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Screen overlays: blood vignette, flashbang & sniper scope -->
+    <div id="damage-vignette"></div>
+    <div id="flash-overlay"></div>
+    <div id="scope-vignette"></div>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top-left tactical mini-radar -->
+      <div class="radar-shell">
+        <canvas id="radar-canvas" width="168" height="168"></canvas>
+        <div class="radar-label">SECTOR-7 // UAV</div>
+      </div>
+
+      <!-- Top-center compass + 1v1 round scoreboard -->
+      <div class="top-cluster">
+        <div class="compass-strip">
+          <div id="compass-track" class="compass-track"></div>
+          <div class="compass-needle">▼</div>
+        </div>
+        <div class="score-bar">
+          <div class="team-box alpha">
+            <span class="team-name">YOU</span>
+            <div id="pips-you" class="pips"></div>
+            <span id="score-you" class="team-score">0</span>
+          </div>
+          <div class="round-clock">
+            <div id="round-label" class="round-sub">ROUND 1 · FT4</div>
+            <div id="round-timer" class="clock-time">01:30</div>
+          </div>
+          <div class="team-box bravo">
+            <span id="score-enemy" class="team-score">0</span>
+            <div id="pips-enemy" class="pips"></div>
+            <span id="enemy-name" class="team-name">GHOST-1</span>
+          </div>
+        </div>
+        <div id="overtime-banner" class="overtime-banner hidden">
+          OVERTIME // CAPTURE CENTER FLAG
+        </div>
+      </div>
+
+      <!-- Top-right killfeed -->
+      <div id="killfeed" class="killfeed"></div>
+
+      <!-- Center crosshair, hitmarker, damage directional arc & prompts -->
+      <div id="crosshair" class="crosshair">
+        <span class="ch-line ch-top"></span>
+        <span class="ch-line ch-bottom"></span>
+        <span class="ch-line ch-left"></span>
+        <span class="ch-line ch-right"></span>
+        <span class="ch-dot"></span>
+      </div>
+      <div id="hitmarker" class="hitmarker">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div id="dmg-arc" class="dmg-arc"></div>
+      <div id="reload-bar-wrap" class="reload-bar-wrap hidden">
+        <div class="reload-text">RELOADING</div>
+        <div class="reload-track"><div id="reload-fill" class="reload-fill"></div></div>
+      </div>
+      <div id="action-hint" class="action-hint hidden"></div>
+
+      <!-- Bottom-left vitals -->
+      <div class="hud-panel bottom-left">
+        <div class="hp-row">
+          <span class="hp-tag">KEVLAR VEST // VITALS</span>
+          <span id="stance-tag" class="stance-tag">STAND</span>
+        </div>
+        <div class="armor-row">
+          <span class="armor-num">ARMOR <b id="armor-value">50</b></span>
+          <div class="armor-bar-outer"><div id="armor-bar-fill" class="armor-bar-fill"></div></div>
+        </div>
+        <div class="hp-main">
+          <span id="hp-value" class="hp-num">100</span>
+          <div class="hp-bar-outer"><div id="hp-bar-fill" class="hp-bar-fill"></div></div>
+        </div>
+        <div class="controls-mini" id="controls-mini-hint">
+          WASD Move · SHIFT Sprint · C Slide/Crouch · SPACE Mantle · RMB Aim · [3/4/5/6] Armory
+        </div>
+      </div>
+
+      <!-- Bottom-right weapon & gadgets -->
+      <div class="hud-panel bottom-right">
+        <div class="gadget-row">
+          <div id="gadget-frag" class="gadget-chip"><b>[G]</b> FRAG <span id="frag-count">1</span></div>
+          <div id="gadget-flash" class="gadget-chip"><b>[E]</b> FLASH <span id="flash-count">1</span></div>
+          <div id="gadget-barricade" class="gadget-chip"><b>[B]</b> COVER <span id="barricade-cd">RDY</span></div>
+          <div id="gadget-melee" class="gadget-chip"><b>[V]</b> MELEE</div>
+        </div>
+        <div class="ammo-main">
+          <div class="weapon-meta">
+            <div id="weapon-name" class="weapon-name">M4A1 TACTICAL</div>
+            <div id="weapon-mode" class="weapon-mode">AUTO // [Q] SWAP: X16</div>
+          </div>
+          <div class="ammo-digits">
+            <span id="ammo-mag" class="mag-count">30</span>
+            <span id="ammo-res" class="res-count">/ 150</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOBILE TOUCH CONTROLS + LIVE LAYOUT CUSTOMIZER -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div id="tc-look-surface" class="tc-look-surface"></div>
+
+      <button id="tc-pause" class="tc-top-btn" aria-label="Pause Menu">|| MENU</button>
+
+      <div id="tc-armory-bar" class="tc-armory-bar hidden">
+        <button class="tc-armory-btn" data-armory="ar">AR M4</button>
+        <button class="tc-armory-btn" data-armory="smg">SMG MP5</button>
+        <button class="tc-armory-btn" data-armory="sniper">AX-50</button>
+        <button class="tc-armory-btn vest" data-armory="vest">+50 VEST</button>
+      </div>
+
+      <div id="tc-move" class="tc-joystick" data-tc-label="MOVE STICK">
+        <div class="tc-sprint-mark">▲ SPRINT</div>
+        <div id="tc-move-nub" class="tc-joystick-nub"></div>
+      </div>
+
+      <button id="tc-fire" class="tc-btn tc-fire">FIRE</button>
+      <button id="tc-ads" class="tc-btn tc-ads">SCOPE</button>
+      <button id="tc-jump" class="tc-btn tc-sm">JUMP</button>
+      <button id="tc-crouch" class="tc-btn tc-sm">SLIDE</button>
+      <button id="tc-reload" class="tc-btn tc-sm">RLD</button>
+      <button id="tc-swap" class="tc-btn tc-sm">SWAP</button>
+      <button id="tc-melee" class="tc-btn tc-xs">KNIFE</button>
+      <button id="tc-frag" class="tc-btn tc-xs">FRAG</button>
+      <button id="tc-flash" class="tc-btn tc-xs">FLASH</button>
+      <button id="tc-cover" class="tc-btn tc-xs">COVER</button>
+
+      <div id="tc-customizer-bar" class="tc-customizer-bar hidden">
+        <div class="tc-cust-title">DRAG ANY BUTTON TO REPOSITION TOUCH HUD</div>
+        <div class="tc-cust-controls">
+          <label class="tc-cust-scale">
+            SIZE <input id="tc-scale-slider" type="range" min="0.7" max="1.4" step="0.05" value="1.0" />
+          </label>
+          <button id="tc-preset-right" class="btn-secondary">RIGHT-HAND</button>
+          <button id="tc-preset-left" class="btn-secondary">LEFTY</button>
+          <button id="tc-reset-layout" class="btn-secondary">RESET</button>
+          <button id="tc-save-layout" class="btn-primary">SAVE &amp; DONE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROUND RESULT BANNER -->
+    <div id="round-banner" class="round-banner hidden">
+      <div id="round-banner-title" class="rb-title">ROUND WON</div>
+      <div id="round-banner-sub" class="rb-sub">ELIMINATED HOSTILE OPERATIVE</div>
+    </div>
+
+    <!-- CLICK-TO-LOCK-AIM PROMPT (when paused or pointer unlocked mid-match) -->
+    <div id="pause-overlay" class="modal-backdrop hidden">
+      <div class="tactical-modal compact">
+        <div class="modal-kicker">TACTICAL PAUSE // SECTOR-7</div>
+        <h2>COMBAT SUSPENDED</h2>
+        <p class="modal-sub">Click Resume to lock mouse aim and continue the 1v1 duel.</p>
+        <div class="pause-actions">
+          <button id="btn-resume" class="btn-primary">RESUME COMBAT</button>
+          <button id="btn-open-settings-pause" class="btn-secondary">SETTINGS</button>
+          <button id="btn-customize-pause" class="btn-secondary">CUSTOMIZE TOUCH HUD</button>
+          <button id="btn-abort-match" class="btn-danger">EXIT TO LOBBY</button>
+        </div>
+        <div class="pause-gun-section">
+          <div class="field-label">GUN SECTION // SWITCH PRIMARY WEAPON</div>
+          <div class="pause-gun-row">
+            <button class="seg-btn pause-gun-btn" data-weapon="m4a1">AR · M4A1</button>
+            <button class="seg-btn pause-gun-btn" data-weapon="mp5sd">SMG · MP5-SD</button>
+            <button class="seg-btn pause-gun-btn" data-weapon="mk14">DMR · MK14</button>
+            <button class="seg-btn pause-gun-btn" data-weapon="ax50">SNIPER · AX-50</button>
+          </div>
+        </div>
+        <div class="keybind-grid">
+          <div><span>WASD</span> Move</div>
+          <div><span>SHIFT</span> Sprint</div>
+          <div><span>C / CTRL</span> Crouch / Slide</div>
+          <div><span>SPACE</span> Jump / Mantle</div>
+          <div><span>LMB / RMB</span> Fire / ADS Optic</div>
+          <div><span>1 / 2 / Q</span> Swap Weapon</div>
+          <div><span>G / E</span> Frag / Flashbang</div>
+          <div><span>B</span> Deploy Ballistic Cover</div>
+          <div><span>V / R / I</span> Melee / Reload / Inspect</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN DEPLOYMENT LOBBY -->
+    <div id="lobby-overlay" class="lobby-shell">
+      <div class="lobby-header">
+        <div class="brand">
+          <div class="brand-badge">TASK FORCE // SECTOR-7</div>
+          <h1>IRONFRONT <span>1v1</span></h1>
+          <p>Close-Quarters Tactical Duel · Multi-Story Compound · Gunfight Rules (First to 4)</p>
+        </div>
+        <div class="header-actions">
+          <button id="btn-open-settings" class="btn-secondary">⚙ SETTINGS</button>
+        </div>
+      </div>
+
+      <div class="lobby-grid">
+        <!-- Left column: Mode & Match Setup -->
+        <div class="lobby-card">
+          <div class="card-title">01 // COMBAT MODE</div>
+          <div class="mode-list">
+            <button class="mode-btn active" data-mode="ai">
+              <div class="mode-head">1v1 VS TACTICAL AI <span class="tag">INSTANT</span></div>
+              <div class="mode-desc">Duel GHOST-1 across both buildings, stairs, containers &amp; overtime flag.</div>
+            </button>
+            <button class="mode-btn" data-mode="practice">
+              <div class="mode-head">FREE ROAM / RANGE <span class="tag">SOLO</span></div>
+              <div class="mode-desc">Explore Sector-7 buildings, test ADS/recoil, mantling &amp; barricades.</div>
+            </button>
+            <button class="mode-btn" data-mode="lan">
+              <div class="mode-head">1v1 ONLINE / LAN ROOM <span class="tag">2P WIFI</span></div>
+              <div class="mode-desc">Real player vs player on the same WiFi via room code (run `npm run lan`).</div>
+            </button>
+          </div>
+
+          <div id="ai-diff-panel" class="sub-panel">
+            <label class="field-label">OPERATIVE DIFFICULTY</label>
+            <div class="segmented">
+              <button class="seg-btn" data-diff="recruit">RECRUIT</button>
+              <button class="seg-btn active" data-diff="hardened">HARDENED</button>
+              <button class="seg-btn" data-diff="veteran">VETERAN</button>
+            </div>
+          </div>
+
+          <div id="lan-panel" class="sub-panel hidden">
+            <label class="field-label">ROOM CODE (BOTH PLAYERS ENTER SAME CODE)</label>
+            <div class="lan-row">
+              <input id="lan-room-input" type="text" value="ALPHA1" maxlength="6" />
+              <button id="btn-lan-connect" class="btn-secondary">JOIN ROOM</button>
+            </div>
+            <div id="lan-status" class="lan-status">Start WiFi server with `npm run lan`, open the printed WiFi IP on both devices, then Join &amp; Deploy.</div>
+          </div>
+
+          <div class="sub-panel">
+            <label class="field-label">ARENA MAP (3 TACTICAL ZONES)</label>
+            <div class="map-grid">
+              <button class="map-card active" data-map="sector7" type="button">
+                <span class="mc-title">SECTOR-7</span>
+                <span class="mc-sub">Dusk Base</span>
+              </button>
+              <button class="map-card" data-map="rustyard" type="button">
+                <span class="mc-title">MONSOON</span>
+                <span class="mc-sub">Cargo Port</span>
+              </button>
+              <button class="map-card" data-map="sandstorm" type="button">
+                <span class="mc-title">AL-QADIM</span>
+                <span class="mc-sub">Desert Fort</span>
+              </button>
+            </div>
+            <div id="map-desc-note" class="map-desc-note">Warehouse vs brick overwatch, sunset mountain horizon, refinery silos &amp; armored mid cover.</div>
+          </div>
+        </div>
+
+        <!-- Right column: Loadout Selection -->
+        <div class="lobby-card">
+          <div class="card-title">02 // PRIMARY WEAPON LOADOUT</div>
+          <div class="weapon-cards">
+            <button class="weapon-card active" data-weapon="m4a1">
+              <div class="wc-top">
+                <span class="wc-name">M4A1 TACTICAL</span>
+                <span class="wc-cat">ASSAULT RIFLE · HOLO</span>
+              </div>
+              <div class="wc-note">Balanced 750 RPM 5.56 carbine. Learnable recoil &amp; red-dot holo optic.</div>
+              <div class="stat-bars">
+                <div><span>DMG</span><i><b style="width:72%"></b></i></div>
+                <div><span>ROF</span><i><b style="width:78%"></b></i></div>
+                <div><span>RNG</span><i><b style="width:76%"></b></i></div>
+              </div>
+            </button>
+            <button class="weapon-card" data-weapon="mp5sd">
+              <div class="wc-top">
+                <span class="wc-name">MP5-SD SUPPRESSED</span>
+                <span class="wc-cat">SMG · STEALTH · REFLEX</span>
+              </div>
+              <div class="wc-note">857 RPM integrated suppressor (hidden on enemy UAV radar), lightning ADS.</div>
+              <div class="stat-bars">
+                <div><span>DMG</span><i><b style="width:58%"></b></i></div>
+                <div><span>ROF</span><i><b style="width:92%"></b></i></div>
+                <div><span>RNG</span><i><b style="width:52%"></b></i></div>
+              </div>
+            </button>
+            <button class="weapon-card" data-weapon="mk14">
+              <div class="wc-top">
+                <span class="wc-name">MK14 EBR MARKSMAN</span>
+                <span class="wc-cat">7.62 DMR · 2.2X ACOG</span>
+              </div>
+              <div class="wc-note">Heavy semi-auto marksman rifle. 1-shot headshot, 2-shot chest lethal.</div>
+              <div class="stat-bars">
+                <div><span>DMG</span><i><b style="width:94%"></b></i></div>
+                <div><span>ROF</span><i><b style="width:44%"></b></i></div>
+                <div><span>RNG</span><i><b style="width:96%"></b></i></div>
+              </div>
+            </button>
+            <button class="weapon-card" data-weapon="ax50">
+              <div class="wc-top">
+                <span class="wc-name">AX-50 .50 SNIPER</span>
+                <span class="wc-cat">BOLT SNIPER · 4.5X SCOPE</span>
+              </div>
+              <div class="wc-note">Heavy .50 BMG bolt-action sniper. 1-shot torso &amp; head elimination.</div>
+              <div class="stat-bars">
+                <div><span>DMG</span><i><b style="width:100%"></b></i></div>
+                <div><span>ROF</span><i><b style="width:24%"></b></i></div>
+                <div><span>RNG</span><i><b style="width:100%"></b></i></div>
+              </div>
+            </button>
+          </div>
+          <div class="secondary-note">
+            <span>INCLUDED KIT:</span> X16 .45 [2] · 50 Kevlar Armor Vest · Frag [G] · Flash [E] · Barricade [B] · Armory Racks at Alpha &amp; Bravo
+          </div>
+        </div>
+      </div>
+
+      <div class="lobby-footer">
+        <button id="btn-deploy" class="btn-deploy">DEPLOY TO SECTOR-7</button>
+      </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settings-overlay" class="modal-backdrop hidden">
+      <div class="tactical-modal settings-modal">
+        <div class="modal-kicker">SYSTEM &amp; CONTROLS CONFIGURATION</div>
+        <h2>COMBAT, MOBILE &amp; KEYBIND SETTINGS</h2>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Controls Input Mode</span>
+            <select id="set-control-mode">
+              <option value="auto" selected>Auto Detect (Touch on Phone / Mouse on PC)</option>
+              <option value="touch">Always Show Mobile Touch Controls</option>
+              <option value="pc">PC Keyboard + Mouse Only</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>Mouse Sensitivity <b id="val-sens">1.00x</b></span>
+            <input id="set-sens" type="range" min="0.3" max="2.5" step="0.05" value="1.0" />
+          </label>
+          <label class="setting-row">
+            <span>Touch Aim Sensitivity <b id="val-touch-sens">1.00x</b></span>
+            <input id="set-touch-sens" type="range" min="0.3" max="2.5" step="0.05" value="1.0" />
+          </label>
+          <label class="setting-row">
+            <span>Field of View (FOV) <b id="val-fov">88°</b></span>
+            <input id="set-fov" type="range" min="75" max="105" step="1" value="88" />
+          </label>
+          <label class="setting-row">
+            <span>Master Volume <b id="val-vol">75%</b></span>
+            <input id="set-vol" type="range" min="0" max="1" step="0.05" value="0.75" />
+          </label>
+          <label class="setting-row">
+            <span>Graphics Quality</span>
+            <select id="set-gfx">
+              <option value="high" selected>High (Shadows + IBL + 1.5x DPR)</option>
+              <option value="perf">Performance (Mobile / 1.0x DPR)</option>
+            </select>
+          </label>
+          <label class="setting-check">
+            <input id="set-touch-ads-toggle" type="checkbox" checked />
+            <span>Mobile Tap-to-Toggle Scope/ADS (recommended on phone)</span>
+          </label>
+          <label class="setting-check">
+            <input id="set-touch-sprint" type="checkbox" checked />
+            <span>Auto-Sprint when pushing Virtual Stick all the way forward</span>
+          </label>
+          <label class="setting-check">
+            <input id="set-reduce-shake" type="checkbox" />
+            <span>Reduce Camera Shake (Accessibility)</span>
+          </label>
+          <label class="setting-check">
+            <input id="set-reduce-flash" type="checkbox" />
+            <span>Reduce Bright Flashes (Tinted Flashbang)</span>
+          </label>
+        </div>
+
+        <div class="rebind-section">
+          <div class="rebind-header">
+            <span class="field-label">CUSTOMIZE KEYBOARD BINDINGS (CLICK ANY KEY TO REBIND)</span>
+            <div class="rebind-actions">
+              <button id="btn-customize-hud" type="button" class="btn-secondary">CUSTOMIZE TOUCH HUD LAYOUT</button>
+              <button id="btn-reset-controls" type="button" class="btn-danger">RESET DEFAULTS</button>
+            </div>
+          </div>
+          <div id="rebind-grid" class="rebind-grid"></div>
+        </div>
+
+        <div class="pause-actions">
+          <button id="btn-close-settings" class="btn-primary">APPLY &amp; CLOSE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MATCH END DEBRIEF MODAL -->
+    <div id="debrief-overlay" class="modal-backdrop hidden">
+      <div class="tactical-modal">
+        <div class="modal-kicker">AFTER ACTION REPORT // SECTOR-7</div>
+        <h2 id="debrief-title">VICTORY</h2>
+        <p id="debrief-sub" class="modal-sub">FINAL SCORE: 4 - 2</p>
+        <div class="debrief-stats">
+          <div><span>ELIMINATIONS</span><b id="stat-kills">0</b></div>
+          <div><span>DEATHS</span><b id="stat-deaths">0</b></div>
+          <div><span>HEADSHOTS</span><b id="stat-hs">0</b></div>
+          <div><span>ACCURACY</span><b id="stat-acc">0%</b></div>
+          <div><span>DAMAGE DEALT</span><b id="stat-dmg">0</b></div>
+        </div>
+        <div class="pause-actions">
+          <button id="btn-rematch" class="btn-primary">PLAY AGAIN</button>
+          <button id="btn-debrief-lobby" class="btn-secondary">CHANGE LOADOUT</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
